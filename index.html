@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What'sup? — Messaging Reimagined</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#06060f;
+  --s1:#0e0e1f;
+  --s2:#16162e;
+  --s3:#1e1e3a;
+  --p:#8b5cf6;
+  --p2:#a78bfa;
+  --p3:#c4b5fd;
+  --pink:#ec4899;
+  --cyan:#06b6d4;
+  --green:#10b981;
+  --red:#f43f5e;
+  --gold:#f59e0b;
+  --t1:#f1f0ff;
+  --t2:#9d9cc0;
+  --t3:#5a5878;
+  --border:rgba(139,92,246,0.2);
+  --glow:rgba(139,92,246,0.15);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:'Space Grotesk',sans-serif;
+  background:var(--bg);
+  color:var(--t1);
+  display:flex;
+  flex-direction:column;
+}
+
+/* ─── ANIMATED BACKGROUND ─── */
+.bg-orbs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.orb{position:absolute;border-radius:50%;filter:blur(80px);animation:orbFloat 8s ease-in-out infinite alternate}
+.orb1{width:300px;height:300px;background:rgba(139,92,246,0.12);top:-100px;left:-80px}
+.orb2{width:250px;height:250px;background:rgba(236,72,153,0.08);top:40%;right:-80px;animation-delay:-3s}
+.orb3{width:200px;height:200px;background:rgba(6,182,212,0.06);bottom:-50px;left:30%;animation-delay:-5s}
+@keyframes orbFloat{from{transform:translate(0,0) scale(1)}to{transform:translate(30px,20px) scale(1.1)}}
+
+/* ─── SETUP SCREEN ─── */
+#setupScreen{
+  position:fixed;inset:0;z-index:9999;
+  background:var(--bg);
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:28px;gap:20px;
+  overflow-y:auto;
+}
+
+.logo-wrap{text-align:center;margin-bottom:4px}
+.logo-main{
+  font-family:'Syne',sans-serif;
+  font-size:54px;font-weight:800;
+  background:linear-gradient(135deg,#c4b5fd 0%,#8b5cf6 30%,#ec4899 65%,#f59e0b 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  filter:drop-shadow(0 0 30px rgba(139,92,246,0.5));
+  animation:logoGlow 3s ease-in-out infinite alternate;
+  letter-spacing:-1px;
+}
+@keyframes logoGlow{from{filter:drop-shadow(0 0 20px rgba(139,92,246,0.4))}to{filter:drop-shadow(0 0 40px rgba(236,72,153,0.6))}}
+.logo-tagline{font-size:13px;color:var(--t3);font-weight:500;margin-top:4px;letter-spacing:1px}
+
+.setup-card{
+  background:var(--s1);
+  border:1px solid var(--border);
+  border-radius:24px;
+  padding:24px;
+  width:100%;max-width:380px;
+  display:flex;flex-direction:column;gap:18px;
+  box-shadow:0 0 60px rgba(139,92,246,0.08);
+  position:relative;z-index:1;
+}
+
+.field-label{font-size:11px;font-weight:700;color:var(--p3);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+
+.setup-input{
+  background:var(--s2);
+  border:1px solid var(--border);
+  border-radius:14px;
+  padding:13px 16px;
+  color:var(--t1);
+  font-size:15px;
+  font-family:'Space Grotesk',sans-serif;
+  outline:none;width:100%;
+  transition:border-color 0.25s,box-shadow 0.25s;
+}
+.setup-input:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(139,92,246,0.15)}
+.setup-input::placeholder{color:var(--t3)}
+
+.emoji-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.eg-item{
+  width:44px;height:44px;
+  background:var(--s2);border:2px solid transparent;
+  border-radius:12px;display:flex;align-items:center;justify-content:center;
+  font-size:22px;cursor:pointer;transition:all 0.2s;
+}
+.eg-item:hover{background:var(--s3);transform:scale(1.1)}
+.eg-item.selected{border-color:var(--p);background:rgba(139,92,246,0.2);transform:scale(1.15)}
+
+.setup-btn{
+  background:linear-gradient(135deg,var(--p),var(--pink));
+  color:#fff;border:none;border-radius:16px;padding:17px;
+  font-size:16px;font-weight:700;cursor:pointer;width:100%;
+  font-family:'Space Grotesk',sans-serif;
+  transition:transform 0.2s,box-shadow 0.2s;
+  box-shadow:0 8px 30px rgba(139,92,246,0.35);
+  position:relative;overflow:hidden;
+}
+.setup-btn::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,0.15),transparent);
+  border-radius:inherit;
+}
+.setup-btn:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(139,92,246,0.5)}
+.setup-btn:active{transform:scale(0.97)}
+
+.setup-features{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:8px;width:100%;max-width:380px;
+  position:relative;z-index:1;
+}
+.sf-item{
+  background:var(--s1);border:1px solid var(--border);
+  border-radius:14px;padding:12px;
+  display:flex;flex-direction:column;gap:4px;
+  transition:border-color 0.2s;
+}
+.sf-item:hover{border-color:var(--p)}
+.sf-emoji{font-size:22px}
+.sf-text{font-size:12px;font-weight:600;color:var(--t2)}
+
+.error-pill{
+  background:rgba(244,63,94,0.12);
+  border:1px solid rgba(244,63,94,0.3);
+  border-radius:10px;padding:10px 14px;
+  font-size:13px;color:var(--red);text-align:center;
+  display:none;
+}
+
+/* ─── SPLASH ─── */
+#splash{
+  position:fixed;inset:0;z-index:8888;
+  background:var(--bg);
+  display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:20px;
+}
+.splash-logo{
+  font-family:'Syne',sans-serif;font-size:60px;font-weight:800;
+  background:linear-gradient(135deg,#c4b5fd,#8b5cf6,#ec4899,#f59e0b);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  animation:splashPulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes splashPulse{from{opacity:0.6;transform:scale(0.96)}to{opacity:1;transform:scale(1)}}
+.splash-dots{display:flex;gap:8px}
+.sdot{width:8px;height:8px;background:var(--p);border-radius:50%;animation:sdotBounce 1s ease infinite}
+.sdot:nth-child(2){animation-delay:0.15s;background:var(--pink)}
+.sdot:nth-child(3){animation-delay:0.3s;background:var(--cyan)}
+@keyframes sdotBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-12px)}}
+
+/* ─── APP ─── */
+#app{display:none;flex-direction:column;height:100vh;position:relative;z-index:1}
+
+/* ─── NAV BAR ─── */
+.navbar{
+  background:rgba(14,14,31,0.85);
+  backdrop-filter:blur(20px);
+  padding:14px 20px 0;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.nav-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.nav-logo{
+  font-family:'Syne',sans-serif;font-size:26px;font-weight:800;
+  background:linear-gradient(135deg,var(--p3),var(--p),var(--pink));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+}
+.user-chip{
+  display:flex;align-items:center;gap:7px;
+  background:var(--s2);border:1px solid var(--border);
+  border-radius:20px;padding:6px 12px 6px 8px;
+  cursor:pointer;transition:all 0.2s;
+}
+.user-chip:hover{border-color:var(--p);background:var(--s3)}
+.chip-avatar{width:28px;height:28px;border-radius:50%;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:16px}
+.chip-name{font-size:13px;font-weight:600;color:var(--t1)}
+.online-indicator{width:8px;height:8px;background:var(--green);border-radius:50%;animation:onlinePulse 2s infinite}
+@keyframes onlinePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.8)}}
+
+.tabs{display:flex}
+.tab{
+  flex:1;text-align:center;padding:10px 0 13px;
+  font-size:13px;font-weight:700;color:var(--t3);
+  cursor:pointer;position:relative;border:none;background:none;
+  transition:color 0.2s;font-family:'Space Grotesk',sans-serif;
+}
+.tab.active{color:var(--p2)}
+.tab.active::after{
+  content:'';position:absolute;bottom:0;left:15%;right:15%;
+  height:3px;
+  background:linear-gradient(90deg,var(--p),var(--pink));
+  border-radius:10px 10px 0 0;
+}
+
+/* ─── SEARCH ─── */
+.search-wrap{padding:10px 14px}
+.search-bar{
+  background:var(--s2);border:1px solid var(--border);
+  border-radius:16px;display:flex;align-items:center;
+  padding:10px 14px;gap:10px;transition:border-color 0.2s;
+}
+.search-bar:focus-within{border-color:var(--p)}
+.search-bar input{background:none;border:none;outline:none;color:var(--t1);font-size:14px;font-family:'Space Grotesk',sans-serif;flex:1}
+.search-bar input::placeholder{color:var(--t3)}
+
+/* ─── FEATURE BANNER ─── */
+.feat-banner{
+  margin:0 14px 10px;
+  background:linear-gradient(135deg,rgba(139,92,246,0.1),rgba(236,72,153,0.07),rgba(6,182,212,0.05));
+  border:1px solid rgba(139,92,246,0.2);
+  border-radius:16px;padding:12px 14px;
+}
+.fb-head{font-size:10px;font-weight:800;color:var(--p3);letter-spacing:1px;margin-bottom:8px}
+.fb-pills{display:flex;gap:5px;flex-wrap:wrap}
+.fb-pill{
+  background:rgba(139,92,246,0.15);
+  border:1px solid rgba(139,92,246,0.25);
+  border-radius:20px;padding:3px 10px;
+  font-size:11px;font-weight:600;color:var(--p3);
+}
+
+/* ─── LISTS ─── */
+.list-area{flex:1;overflow-y:auto;padding-bottom:88px}
+.list-area::-webkit-scrollbar{width:3px}
+.list-area::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
+
+.chat-item{
+  display:flex;align-items:center;gap:12px;
+  padding:13px 16px;cursor:pointer;transition:background 0.15s;
+  position:relative;
+}
+.chat-item::after{content:'';position:absolute;left:74px;right:0;bottom:0;height:1px;background:var(--s2)}
+.chat-item:hover{background:rgba(139,92,246,0.06)}
+.chat-item:active{background:rgba(139,92,246,0.12)}
+
+.ci-avatar{
+  width:52px;height:52px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:24px;flex-shrink:0;position:relative;
+}
+.ci-online{
+  position:absolute;bottom:2px;right:2px;
+  width:13px;height:13px;background:var(--green);
+  border:2.5px solid var(--bg);border-radius:50%;
+}
+.ci-info{flex:1;min-width:0}
+.ci-name{font-size:15px;font-weight:700;color:var(--t1);margin-bottom:3px}
+.ci-prev{font-size:13px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-prev.ghost-prev{color:var(--p3);font-style:italic}
+.ci-meta{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0}
+.ci-time{font-size:11px;color:var(--t3)}
+.ci-badge{
+  background:linear-gradient(135deg,var(--p),var(--pink));
+  color:#fff;font-size:11px;font-weight:800;
+  min-width:20px;height:20px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;padding:0 5px;
+}
+
+/* ─── EMPTY STATE ─── */
+.empty-state{text-align:center;padding:50px 30px;color:var(--t3)}
+.empty-icon{font-size:52px;margin-bottom:16px;opacity:0.6}
+.empty-title{font-size:18px;font-weight:700;color:var(--t2);margin-bottom:8px}
+.empty-sub{font-size:13px;line-height:1.6}
+
+/* ─── FAB ─── */
+.fab{
+  position:fixed;bottom:26px;right:24px;
+  width:58px;height:58px;border-radius:50%;
+  background:linear-gradient(135deg,var(--p),var(--pink));
+  border:none;color:#fff;font-size:24px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 32px rgba(139,92,246,0.5),0 0 0 0 rgba(139,92,246,0.4);
+  z-index:50;animation:fabPulse 3s ease infinite;
+  transition:transform 0.2s;
+}
+@keyframes fabPulse{0%,100%{box-shadow:0 8px 32px rgba(139,92,246,0.5),0 0 0 0 rgba(139,92,246,0.4)}50%{box-shadow:0 8px 32px rgba(139,92,246,0.5),0 0 0 12px rgba(139,92,246,0)}}
+.fab:hover{transform:scale(1.1)}
+.fab:active{transform:scale(0.92)}
+
+/* ─── CHAT SCREEN ─── */
+#chatScreen{
+  display:none;flex-direction:column;
+  height:100vh;position:fixed;inset:0;
+  background:var(--bg);z-index:200;
+}
+
+.chat-nav{
+  background:rgba(14,14,31,0.9);
+  backdrop-filter:blur(20px);
+  padding:12px 16px;
+  display:flex;align-items:center;gap:12px;
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;
+}
+.back-btn{background:none;border:none;color:var(--t2);font-size:22px;cursor:pointer;padding:4px;line-height:1}
+.cn-avatar{width:42px;height:42px;border-radius:50%;background:var(--s2);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;border:2px solid var(--border)}
+.cn-info{flex:1}
+.cn-name{font-size:16px;font-weight:700;color:var(--t1)}
+.cn-status{font-size:11px;color:var(--green);font-weight:600}
+.cn-actions{display:flex;gap:8px}
+.cn-btn{width:36px;height:36px;background:var(--s2);border:1px solid var(--border);border-radius:50%;color:var(--t2);font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.2s}
+.cn-btn:hover{background:var(--s3);border-color:var(--p);color:var(--p)}
+
+/* VANISH NOTICE */
+.vanish-notice{
+  background:linear-gradient(135deg,rgba(139,92,246,0.15),rgba(244,63,94,0.1));
+  border-bottom:1px solid rgba(139,92,246,0.2);
+  padding:8px 18px;
+  display:flex;align-items:center;gap:8px;
+  font-size:12px;font-weight:600;color:var(--p3);
+  flex-shrink:0;
+}
+
+/* ─── MESSAGES ─── */
+#messages{
+  flex:1;overflow-y:auto;
+  padding:14px 14px 8px;
+  display:flex;flex-direction:column;gap:2px;
+}
+#messages::-webkit-scrollbar{width:3px}
+#messages::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
+
+.sys-msg{
+  align-self:center;background:rgba(139,92,246,0.12);
+  border:1px solid rgba(139,92,246,0.2);
+  border-radius:20px;padding:5px 14px;
+  font-size:11px;color:var(--p3);font-weight:600;margin:6px 0;
+}
+
+.mw{display:flex;flex-direction:column;max-width:80%;animation:msgPop 0.35s cubic-bezier(0.34,1.56,0.64,1)}
+@keyframes msgPop{from{opacity:0;transform:translateY(18px) scale(0.88)}to{opacity:1;transform:translateY(0) scale(1)}}
+.mw.sent{align-self:flex-end;align-items:flex-end}
+.mw.recv{align-self:flex-start;align-items:flex-start}
+
+.bubble{
+  padding:11px 16px;border-radius:20px;
+  font-size:14px;line-height:1.55;word-break:break-word;
+  position:relative;
+}
+.mw.sent .bubble{
+  background:linear-gradient(135deg,#4c1d95,#6d28d9);
+  border-bottom-right-radius:5px;
+  color:#e9d5ff;
+  box-shadow:0 4px 16px rgba(109,40,217,0.3);
+}
+.mw.recv .bubble{
+  background:var(--s2);border:1px solid var(--border);
+  border-bottom-left-radius:5px;
+  color:var(--t1);
+}
+
+.msg-meta{display:flex;align-items:center;gap:5px;margin-top:3px;padding:0 4px}
+.msg-time{font-size:10px;color:var(--t3)}
+.msg-ticks{font-size:11px;color:var(--p3)}
+.msg-sender{font-size:11px;font-weight:700;color:var(--p3)}
+.vanish-timer{font-size:10px;color:var(--red);font-weight:700;opacity:0.8;margin-top:2px;padding:0 4px;animation:vanishBlink 0.8s infinite}
+@keyframes vanishBlink{0%,100%{opacity:0.8}50%{opacity:0.3}}
+
+/* DISAPPEAR ANIMATION */
+.mw.vanishing{animation:vanishOut 0.7s ease forwards}
+@keyframes vanishOut{
+  0%{opacity:1;transform:scale(1)}
+  30%{opacity:0.8;transform:scale(1.04) rotate(1deg)}
+  60%{opacity:0.2;transform:scale(0.7) rotate(-3deg)}
+  100%{opacity:0;transform:scale(0.3) rotate(5deg);height:0;margin:0;padding:0}
+}
+
+/* TYPING */
+.typing-ind{
+  display:none;align-items:center;gap:5px;
+  padding:10px 16px;
+  background:var(--s2);border:1px solid var(--border);
+  border-radius:20px;border-bottom-left-radius:5px;
+  align-self:flex-start;max-width:80px;
+}
+.typing-ind.show{display:flex}
+.tdot{width:7px;height:7px;border-radius:50%;animation:tdotBounce 1.2s ease infinite}
+.tdot:nth-child(1){background:var(--p);animation-delay:0s}
+.tdot:nth-child(2){background:var(--pink);animation-delay:0.2s}
+.tdot:nth-child(3){background:var(--cyan);animation-delay:0.4s}
+@keyframes tdotBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-8px)}}
+
+/* ─── INPUT ─── */
+.input-area{
+  background:rgba(14,14,31,0.95);
+  backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  padding:10px 12px;
+  display:flex;align-items:flex-end;gap:8px;
+  flex-shrink:0;
+}
+.iw{
+  flex:1;background:var(--s2);border:1px solid var(--border);
+  border-radius:24px;display:flex;align-items:center;
+  padding:10px 14px;gap:8px;transition:border-color 0.2s;
+}
+.iw:focus-within{border-color:var(--p);box-shadow:0 0 0 3px rgba(139,92,246,0.1)}
+#msgInput{
+  flex:1;background:none;border:none;outline:none;
+  color:var(--t1);font-size:15px;
+  font-family:'Space Grotesk',sans-serif;
+  resize:none;max-height:100px;line-height:1.45;
+}
+#msgInput::placeholder{color:var(--t3)}
+.send-btn{
+  width:48px;height:48px;
+  background:linear-gradient(135deg,var(--p),var(--pink));
+  border:none;border-radius:50%;color:#fff;font-size:19px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;transition:transform 0.15s,box-shadow 0.15s;
+  box-shadow:0 4px 20px rgba(139,92,246,0.4);
+}
+.send-btn:hover{transform:scale(1.08);box-shadow:0 6px 28px rgba(139,92,246,0.6)}
+.send-btn:active{transform:scale(0.9)}
+
+/* ─── TOAST ─── */
+.toast{
+  position:fixed;top:16px;left:50%;
+  transform:translateX(-50%) translateY(-120px);
+  background:rgba(22,22,46,0.96);
+  backdrop-filter:blur(20px);
+  border:1px solid var(--border);
+  border-radius:18px;padding:12px 18px;
+  display:flex;align-items:center;gap:12px;
+  z-index:9000;min-width:240px;max-width:320px;
+  box-shadow:0 8px 40px rgba(0,0,0,0.6);
+  transition:transform 0.45s cubic-bezier(0.34,1.56,0.64,1);
+  cursor:pointer;
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.t-av{width:38px;height:38px;border-radius:50%;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:20px;border:2px solid var(--p)}
+.t-name{font-size:13px;font-weight:800;color:var(--t1)}
+.t-msg{font-size:12px;color:var(--t2);margin-top:1px}
+
+/* ─── MODAL ─── */
+#modal{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,0.75);z-index:500;
+  justify-content:center;align-items:flex-end;
+  backdrop-filter:blur(8px);
+}
+#modal.show{display:flex}
+.modal-sheet{
+  background:var(--s1);
+  border:1px solid var(--border);
+  border-radius:28px 28px 0 0;
+  width:100%;max-width:480px;
+  padding:0 0 44px;
+  animation:sheetUp 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow:0 -20px 60px rgba(0,0,0,0.5);
+}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sh-handle{width:44px;height:5px;background:var(--s3);border-radius:3px;margin:14px auto 22px}
+.sh-title{text-align:center;font-size:20px;font-weight:800;padding:0 20px;margin-bottom:20px;background:linear-gradient(135deg,var(--p3),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sh-body{padding:0 20px;display:flex;flex-direction:column;gap:14px}
+.sh-label{font-size:11px;font-weight:700;color:var(--p3);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px}
+.sh-input{background:var(--s2);border:1px solid var(--border);border-radius:14px;padding:14px 16px;color:var(--t1);font-size:15px;font-family:'Space Grotesk',sans-serif;outline:none;width:100%;transition:border-color 0.2s,box-shadow 0.2s}
+.sh-input:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(139,92,246,0.15)}
+.sh-input::placeholder{color:var(--t3)}
+.sh-note{font-size:12px;color:var(--t3);line-height:1.7;background:var(--s2);border-radius:12px;padding:12px 14px;border-left:3px solid var(--p)}
+.sh-btn{
+  background:linear-gradient(135deg,var(--p),var(--pink));
+  color:#fff;border:none;border-radius:16px;padding:17px;
+  font-size:16px;font-weight:800;cursor:pointer;width:100%;
+  font-family:'Space Grotesk',sans-serif;
+  box-shadow:0 8px 28px rgba(139,92,246,0.4);
+  transition:transform 0.2s,box-shadow 0.2s;
+}
+.sh-btn:hover{transform:translateY(-2px);box-shadow:0 12px 36px rgba(139,92,246,0.55)}
+.sh-cancel{background:none;border:none;color:var(--t2);padding:14px;font-size:14px;cursor:pointer;width:100%;font-family:'Space Grotesk',sans-serif}
+</style>
+</head>
+<body>
+<div class="bg-orbs"><div class="orb orb1"></div><div class="orb orb2"></div><div class="orb orb3"></div></div>
+
+<!-- SETUP -->
+<div id="setupScreen">
+  <div class="logo-wrap">
+    <div class="logo-main">What'sup?</div>
+    <div class="logo-tagline">MESSAGING REIMAGINED ✦</div>
+  </div>
+
+  <div class="setup-card">
+    <div>
+      <div class="field-label">Your Name</div>
+      <input class="setup-input" id="uname" placeholder="e.g. Sindid, Amaka, David..." maxlength="20">
+    </div>
+    <div>
+      <div class="field-label">Choose Your Avatar</div>
+      <div class="emoji-grid" id="emojiGrid">
+        <div class="eg-item selected" onclick="pickEmoji(this,'😎')">😎</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🤩')">🤩</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🥷')">🥷</div>
+        <div class="eg-item" onclick="pickEmoji(this,'👩🏾')">👩🏾</div>
+        <div class="eg-item" onclick="pickEmoji(this,'👨🏿')">👨🏿</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🦊')">🦊</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🐼')">🐼</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🤖')">🤖</div>
+        <div class="eg-item" onclick="pickEmoji(this,'👾')">👾</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🦁')">🦁</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🐉')">🐉</div>
+        <div class="eg-item" onclick="pickEmoji(this,'🌚')">🌚</div>
+      </div>
+    </div>
+    <button class="setup-btn" onclick="startApp()">Enter What'sup ✦</button>
+    <div class="error-pill" id="setupErr"></div>
+  </div>
+
+  <div class="setup-features">
+    <div class="sf-item"><div class="sf-emoji">💀</div><div class="sf-text">Messages vanish on read</div></div>
+    <div class="sf-item"><div class="sf-emoji">👻</div><div class="sf-text">Ghost mode always on</div></div>
+    <div class="sf-item"><div class="sf-emoji">🚫</div><div class="sf-text">No blue tick anxiety</div></div>
+    <div class="sf-item"><div class="sf-emoji">♾️</div><div class="sf-text">Unsend forever</div></div>
+  </div>
+</div>
+
+<!-- SPLASH -->
+<div id="splash">
+  <div class="splash-logo">What'sup?</div>
+  <div class="splash-dots">
+    <div class="sdot"></div><div class="sdot"></div><div class="sdot"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <div class="t-av" id="tAv">😎</div>
+  <div><div class="t-name" id="tName"></div><div class="t-msg" id="tMsg"></div></div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="navbar">
+    <div class="nav-top">
+      <div class="nav-logo">What'sup? ✦</div>
+      <div class="user-chip" onclick="changeUser()">
+        <div class="chip-avatar" id="cAv">😎</div>
+        <span class="chip-name" id="cName">You</span>
+        <div class="online-indicator"></div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="swTab(this,'chats')">💬 Chats</button>
+      <button class="tab" onclick="swTab(this,'rooms')">🔥 Rooms</button>
+    </div>
+  </div>
+
+  <div id="chatsTab" style="display:flex;flex-direction:column;flex:1;overflow:hidden">
+    <div class="search-wrap">
+      <div class="search-bar"><span>🔍</span><input type="text" placeholder="Search chats..." oninput="filterChats(this.value)"></div>
+    </div>
+    <div class="feat-banner">
+      <div class="fb-head">✦ WHAT WHATSAPP DOESN'T HAVE</div>
+      <div class="fb-pills">
+        <span class="fb-pill">💀 Vanishing messages</span>
+        <span class="fb-pill">👻 Ghost mode</span>
+        <span class="fb-pill">🚫 No read receipts</span>
+        <span class="fb-pill">♾️ Unsend anytime</span>
+        <span class="fb-pill">🔒 Zero history</span>
+      </div>
+    </div>
+    <div class="list-area" id="chatList"></div>
+  </div>
+
+  <div id="roomsTab" style="display:none;flex:1;overflow-y:auto;padding-bottom:88px">
+    <div style="padding:14px 16px 6px;font-size:11px;font-weight:800;color:var(--t3);letter-spacing:1.5px">YOUR ROOMS</div>
+    <div id="roomList"></div>
+    <div style="padding:20px;text-align:center;color:var(--t3);font-size:13px;line-height:1.7">
+      Create a room. Share the name with your friend.<br>They join the same room. Messages vanish when read.
+    </div>
+  </div>
+
+  <button class="fab" onclick="showModal()">✏️</button>
+</div>
+
+<!-- CHAT SCREEN -->
+<div id="chatScreen">
+  <div class="chat-nav">
+    <button class="back-btn" onclick="closeChat()">←</button>
+    <div class="cn-avatar" id="cnAv">💬</div>
+    <div class="cn-info">
+      <div class="cn-name" id="cnName">Room</div>
+      <div class="cn-status" id="cnStatus">connecting...</div>
+    </div>
+    <div class="cn-actions">
+      <button class="cn-btn" onclick="shareRoom()" title="Share room">🔗</button>
+      <button class="cn-btn" onclick="showOnlineUsers()" title="Online">👥</button>
+    </div>
+  </div>
+
+  <div class="vanish-notice">
+    💀 Messages disappear 3 seconds after they are read — by anyone
+  </div>
+
+  <div id="messages">
+    <div class="typing-ind" id="typingInd">
+      <div class="tdot"></div><div class="tdot"></div><div class="tdot"></div>
+    </div>
+  </div>
+
+  <div class="input-area">
+    <div class="iw">
+      <textarea id="msgInput" rows="1" placeholder="Say something... it'll vanish 💀" onkeydown="onKey(event)" oninput="resize(this);onTyping()"></textarea>
+    </div>
+    <button class="send-btn" onclick="send()">➤</button>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal">
+  <div class="modal-sheet">
+    <div class="sh-handle"></div>
+    <div class="sh-title">Create or Join a Room</div>
+    <div class="sh-body">
+      <div>
+        <div class="sh-label">Room Name</div>
+        <input class="sh-input" id="roomIn" placeholder="e.g. me-and-amaka, squad, bestie..." maxlength="30">
+      </div>
+      <div class="sh-note">
+        💡 <strong>How it works:</strong> You and your friend each type the same room name. You are instantly connected. Messages vanish 3 seconds after the other person receives them. Zero history forever.
+      </div>
+      <button class="sh-btn" onclick="joinRoom()">Join Room ✦</button>
+      <button class="sh-cancel" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════
+// 🔑 PASTE YOUR KEYS HERE
+// ═══════════════════════════════
+const SUPABASE_URL = 'https://paoblcnumlhethtecdse.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBhb2JsY251bWxoZXRodGVjZHNlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODI0MjEyNTksImV4cCI6MjA5Nzk5NzI1OX0.CSGHBH9E4o1-bYCJozuZTMqcrTnBadEPP3THnGiH-eM';
+// ═══════════════════════════════
+
+let sb, ch, room, me, typingT, tyHideT;
+let rooms = {};
+let selEmoji = '😎';
+
+// EMOJI PICKER
+function pickEmoji(el, emoji) {
+  document.querySelectorAll('.eg-item').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  selEmoji = emoji;
+}
+
+// START
+function startApp() {
+  const n = document.getElementById('uname').value.trim();
+  if (!n) { showErr('Enter your name first'); return; }
+  if (SUPABASE_URL === 'YOUR_SUPABASE_URL') { showErr('Add your Supabase keys in the code. See SETUP.md'); return; }
+  me = { name: n, av: selEmoji, id: Date.now() + '-' + Math.random().toString(36).slice(2) };
+  localStorage.setItem('ws_me', JSON.stringify(me));
+  init();
+}
+
+function showErr(msg) {
+  const e = document.getElementById('setupErr');
+  e.textContent = msg; e.style.display = 'block';
+  setTimeout(() => e.style.display = 'none', 3000);
+}
+
+function init() {
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('splash').style.display = 'flex';
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  setTimeout(() => {
+    document.getElementById('splash').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    document.getElementById('cAv').textContent = me.av;
+    document.getElementById('cName').textContent = me.name;
+    rooms = JSON.parse(localStorage.getItem('ws_rooms') || '{}');
+    renderLists();
+  }, 1600);
+}
+
+// Auto-load saved user
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('ws_me');
+  if (saved && SUPABASE_URL !== 'YOUR_SUPABASE_URL') {
+    me = JSON.parse(saved); init();
+  }
+});
+
+function changeUser() {
+  if (!confirm('Switch your profile?')) return;
+  localStorage.removeItem('ws_me');
+  location.reload();
+}
+
+// LISTS
+function renderLists() {
+  renderChatList();
+  renderRoomsList();
+}
+
+function renderChatList(filter = '') {
+  const el = document.getElementById('chatList');
+  const keys = Object.keys(rooms).filter(k => !filter || k.includes(filter));
+  if (!keys.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">💬</div><div class="empty-title">No chats yet</div><div class="empty-sub">Tap the ✏️ button to create a room<br>and share it with your friends</div></div>`;
+    return;
+  }
+  const colors = ['#4c1d95','#065f46','#7c2d12','#1e1b4b','#701a75','#0c4a6e'];
+  el.innerHTML = keys.map(k => {
+    const bg = colors[k.charCodeAt(0) % colors.length];
+    const r = rooms[k];
+    return `<div class="chat-item" onclick="openChat('${k}')">
+      <div class="ci-avatar" style="background:${bg}">💬<div class="ci-online"></div></div>
+      <div class="ci-info">
+        <div class="ci-name">${k}</div>
+        <div class="ci-prev ghost-prev">💀 messages vanish on read</div>
+      </div>
+      <div class="ci-meta"><div class="ci-time">${r.t||'tap to open'}</div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderRoomsList() {
+  const el = document.getElementById('roomList');
+  const keys = Object.keys(rooms);
+  if (!keys.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🔥</div><div class="empty-sub">No rooms yet</div></div>`;
+    return;
+  }
+  el.innerHTML = keys.map(k => `
+    <div class="chat-item" onclick="openChat('${k}')">
+      <div class="ci-avatar" style="background:#4c1d95">🔥</div>
+      <div class="ci-info">
+        <div class="ci-name">${k}</div>
+        <div class="ci-prev" style="color:var(--p3)">Room code: <strong>${k}</strong></div>
+      </div>
+      <div class="ci-meta"><div class="ci-badge">LIVE</div></div>
+    </div>`).join('');
+}
+
+function filterChats(v) { renderChatList(v.toLowerCase()); }
+
+// MODAL
+function showModal() { document.getElementById('modal').classList.add('show'); setTimeout(()=>document.getElementById('roomIn').focus(),400); }
+function closeModal() { document.getElementById('modal').classList.remove('show'); }
+
+function joinRoom() {
+  const n = document.getElementById('roomIn').value.trim().toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
+  if (!n) return;
+  rooms[n] = { t: 'just now' };
+  localStorage.setItem('ws_rooms', JSON.stringify(rooms));
+  closeModal();
+  renderLists();
+  openChat(n);
+  document.getElementById('roomIn').value = '';
+}
+
+// OPEN CHAT
+function openChat(roomId) {
+  room = roomId;
+  document.getElementById('cnAv').textContent = '💬';
+  document.getElementById('cnName').textContent = roomId;
+  document.getElementById('cnStatus').textContent = 'connecting...';
+  const msgs = document.getElementById('messages');
+  msgs.innerHTML = `<div class="typing-ind" id="typingInd"><div class="tdot"></div><div class="tdot"></div><div class="tdot"></div></div>`;
+  document.getElementById('chatScreen').style.display = 'flex';
+  subscribe(roomId);
+}
+
+function closeChat() {
+  if (ch) { sb.removeChannel(ch); ch = null; }
+  document.getElementById('chatScreen').style.display = 'none';
+  room = null;
+}
+
+// SUPABASE
+function subscribe(roomId) {
+  if (ch) sb.removeChannel(ch);
+  ch = sb.channel(`ws:${roomId}`, { config: { broadcast: { self: false }, presence: { key: me.id } } });
+  ch
+    .on('broadcast', { event: 'msg' }, ({ payload }) => onReceive(payload))
+    .on('broadcast', { event: 'typing' }, ({ payload }) => { if (payload.id !== me.id) showTyping(); })
+    .on('broadcast', { event: 'stop_t' }, () => hideTyping())
+    .on('presence', { event: 'sync' }, () => {
+      const c = Object.keys(ch.presenceState()).length;
+      document.getElementById('cnStatus').textContent = `${c} online ●`;
+    })
+    .on('presence', { event: 'join' }, ({ newPresences }) => {
+      const p = newPresences[0];
+      if (p && p.id !== me.id) sysMsg(`${p.av} ${p.name} joined`);
+    })
+    .on('presence', { event: 'leave' }, ({ leftPresences }) => {
+      const p = leftPresences[0];
+      if (p && p.id !== me.id) sysMsg(`${p.name} left`);
+    })
+    .subscribe(async (s) => {
+      if (s === 'SUBSCRIBED') {
+        document.getElementById('cnStatus').textContent = 'connected ●';
+        await ch.track({ name: me.name, av: me.av, id: me.id });
+      }
+      if (s === 'CHANNEL_ERROR') document.getElementById('cnStatus').textContent = '⚠️ error — check keys';
+    });
+}
+
+// SEND
+function send() {
+  const inp = document.getElementById('msgInput');
+  const txt = inp.value.trim();
+  if (!txt || !ch) return;
+  const msg = { id: genId(), txt, name: me.name, av: me.av, uid: me.id, t: now() };
+  addMsg(msg, true);
+  inp.value = ''; inp.style.height = 'auto';
+  ch.send({ type: 'broadcast', event: 'msg', payload: msg });
+  ch.send({ type: 'broadcast', event: 'stop_t', payload: {} });
+  rooms[room] = rooms[room] || {}; rooms[room].t = 'now';
+  localStorage.setItem('ws_rooms', JSON.stringify(rooms));
+  scrollBot();
+}
+
+// RECEIVE
+function onReceive(msg) {
+  if (msg.uid === me.id) return;
+  hideTyping();
+  addMsg(msg, false);
+  scrollBot();
+  toast(msg.name, msg.av, msg.txt);
+  // THE TWIST 💀
+  setTimeout(() => vanish(msg.id), 3000);
+}
+
+// ADD TO DOM
+function addMsg(msg, sent) {
+  const c = document.getElementById('messages');
+  const ti = document.getElementById('typingInd');
+  const w = document.createElement('div');
+  w.className = `mw ${sent ? 'sent' : 'recv'}`;
+  w.dataset.mid = msg.id;
+  w.innerHTML = `
+    <div class="bubble">${esc(msg.txt)}</div>
+    <div class="msg-meta">
+      ${!sent ? `<span class="msg-sender">${msg.av} ${msg.name}</span>` : ''}
+      <span class="msg-time">${msg.t}</span>
+      ${sent ? '<span class="msg-ticks">✓✓</span>' : ''}
+    </div>
+    ${!sent ? '<div class="vanish-timer">💀 vanishes in 3s</div>' : ''}
+  `;
+  c.insertBefore(w, ti);
+}
+
+// VANISH 💀
+function vanish(id) {
+  const el = document.querySelector(`[data-mid="${id}"]`);
+  if (!el) return;
+  el.classList.add('vanishing');
+  setTimeout(() => el.remove(), 700);
+}
+
+// SYSTEM MSG
+function sysMsg(txt) {
+  const c = document.getElementById('messages');
+  const ti = document.getElementById('typingInd');
+  const e = document.createElement('div');
+  e.className = 'sys-msg'; e.textContent = txt;
+  c.insertBefore(e, ti); scrollBot();
+}
+
+// TYPING
+function onTyping() {
+  if (!ch) return;
+  ch.send({ type: 'broadcast', event: 'typing', payload: { id: me.id, name: me.name } });
+  clearTimeout(typingT);
+  typingT = setTimeout(() => ch.send({ type: 'broadcast', event: 'stop_t', payload: {} }), 2000);
+}
+function showTyping() {
+  document.getElementById('typingInd').classList.add('show');
+  clearTimeout(tyHideT); tyHideT = setTimeout(hideTyping, 3000);
+  scrollBot();
+}
+function hideTyping() { document.getElementById('typingInd').classList.remove('show'); }
+
+// TOAST
+let toastT;
+function toast(name, av, msg) {
+  document.getElementById('tName').textContent = name;
+  document.getElementById('tAv').textContent = av;
+  document.getElementById('tMsg').textContent = msg.length > 40 ? msg.slice(0,40)+'...' : msg;
+  document.getElementById('toast').classList.add('show');
+  clearTimeout(toastT);
+  toastT = setTimeout(() => document.getElementById('toast').classList.remove('show'), 3500);
+}
+
+// SHARE / ONLINE
+function shareRoom() {
+  if (!room) return;
+  const txt = `Join me on What'sup! Room name: "${room}" — open What\'sup and type this room name 💬`;
+  if (navigator.share) navigator.share({ text: txt });
+  else if (navigator.clipboard) { navigator.clipboard.writeText(txt); sysMsg('Room name copied!'); }
+}
+function showOnlineUsers() {
+  if (!ch) return;
+  const users = Object.values(ch.presenceState()).flat();
+  sysMsg('Online: ' + (users.map(u => `${u.av} ${u.name}`).join(', ') || 'just you'));
+}
+
+// TABS
+function swTab(btn, tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('chatsTab').style.display = tab==='chats'?'flex':'none';
+  document.getElementById('roomsTab').style.display = tab==='rooms'?'block':'none';
+}
+
+// UTILS
+function onKey(e) { if (e.key==='Enter'&&!e.shiftKey){e.preventDefault();send();} }
+function resize(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,100)+'px'; }
+function scrollBot() { const m=document.getElementById('messages'); setTimeout(()=>m.scrollTop=m.scrollHeight,40); }
+function now() { return new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}); }
+function genId() { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+function esc(t) { const d=document.createElement('div'); d.appendChild(document.createTextNode(t)); return d.innerHTML; }
+</script>
+</body>
+</html>
